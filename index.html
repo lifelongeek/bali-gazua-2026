@@ -101,17 +101,12 @@ footer.legal{text-align:center;color:#9aa0a6;font-size:11px;line-height:1.5;padd
     <div>
       <h1>🤿 사누르 다이빙 4인방</h1>
       <p>발리 2026.12.10 (목) – 12.15 (화) · 준태 · 성근 · 건민 · 주희</p>
-      <p class="sync" id="sync">불러오는 중…</p>
-    </div>
-    <div class="hbtns">
-      <span class="hbtn">👤 <select id="me" title="나는 누구?"></select></span>
-      <button class="hbtn" id="keyBtn">🔑 여행 코드</button>
-      <button class="hbtn" id="syncBtn" title="지금 동기화">⟳ 동기화</button>
     </div>
   </div>
 </header>
 <nav><div class="in">
-  <button data-tab="info" class="on">개요</button>
+  <button data-tab="docs" class="on">입국서류</button>
+  <button data-tab="info">개요</button>
   <button data-tab="sched">일정</button>
   <button data-tab="cost">비용·정산</button>
   <button data-tab="photo">사진</button>
@@ -121,14 +116,26 @@ footer.legal{text-align:center;color:#9aa0a6;font-size:11px;line-height:1.5;padd
 <main>
 <div id="banner" class="banner" style="display:none"></div>
 
+<!-- 입국서류 -->
+<section id="docs" class="on">
+  <div class="row sp"><h2>🛂 입국서류</h2><button class="btn sm ghost" id="addDoc">+ 서류</button></div>
+  <div class="grid" id="docCards"></div>
+  <h2 style="margin-top:8px">✅ 준비 현황</h2>
+  <div class="card" style="padding:8px 10px;overflow-x:auto"><table id="docTable"></table>
+  <p class="muted" style="margin:8px 0 2px">칸을 누르면 완료 여부와 메모를 바꿀 수 있습니다. 여권번호 같은 개인정보는 적지 마세요.</p></div>
+  <p class="muted">발급받은 원본(PDF·QR)은 각자 휴대폰에 저장하고, 출력본도 한 부 챙기세요.</p>
+</section>
+
 <!-- 개요 -->
-<section id="info" class="on">
+<section id="info">
   <div class="row sp"><h2>✈️ 항공 일정</h2><button class="btn sm ghost" id="addFlight">+ 항공편</button></div>
   <div class="grid" id="flights"></div>
   <div class="row" style="margin:-4px 0 18px;gap:6px"><span class="muted" id="flightNote"></span><button class="ib" id="editFlightNote">수정</button></div>
 
   <div class="row sp"><h2>🏨 숙소 · 🤿 다이빙샵</h2><button class="btn sm ghost" id="addPlace">+ 장소</button></div>
   <div class="grid" id="places"></div>
+  <div class="row sp"><h2>📷 최근 사진</h2><a href="#" id="toGallery" class="muted">전체 보기 →</a></div>
+  <div class="gal" id="recentGal" style="margin-bottom:18px"></div>
   <h2>📋 다가오는 일정</h2>
   <div id="upcoming"></div>
 </section>
@@ -188,6 +195,10 @@ const SYNC_MS = 120000; // 2분
 const MEMBERS = ['준태','성근','건민','주희'];
 const CATS = {flight:'항공',dive:'다이빙',stay:'숙소',food:'식사',etc:'기타'};
 const CURS = ['IDR','KRW','USD'];
+const DOCS_SEED = [
+ {id:'evoa',order:1,name:'e-VOA (전자 도착비자)',site:'https://evisa.imigrasi.go.id',cost:'IDR 500,000 / 1인',when:'출국 전 온라인 발급',note:'여권 유효기간 6개월 이상 + 귀국 항공권 필요 · 체류 30일 · 신청 정보가 여권과 완전히 같아야 함 · 전자여권이면 자동출입국심사대(Autogate) 이용 가능'},
+ {id:'levy',order:2,name:'발리 관광세 (LoveBali)',site:'https://lovebali.baliprov.go.id',cost:'IDR 150,000 / 1인 (+카드 수수료 IDR 4,500, 환불 불가)',when:'출국 전 온라인 납부',note:'발급된 바우처(QR)를 체류 기간 내내 소지'},
+ {id:'arrival',order:3,name:'입국신고서 (All Indonesia)',site:'https://allindonesia.imigrasi.go.id',cost:'무료',when:'도착 3일(72시간) 이내 작성 → 12/8(화) 이후',note:'입국·세관·건강 신고를 한 번에 작성 · 완료 후 받은 QR을 공항에서 제시 · 돈을 요구하는 사이트는 사칭'}];
 const SEED = {
  settings:{krwPer1000Idr:87,krwPerUsd:1400},
  flightNote:'대한항공 · 일반석 · 위탁수하물 1개 · 시간은 모두 현지 시각 (발리 WITA=UTC+8, 한국보다 1시간 느림) · 예약번호는 각자 e-티켓 확인',
@@ -215,6 +226,7 @@ const SEED = {
   {id:'s15',date:'2026-12-14',time:'21:30',title:'덴파사 공항 도착',note:'출발 2시간 전 도착 권장',cat:'etc'},
   {id:'s16',date:'2026-12-14',time:'23:50',title:'✈️ KE432 덴파사(DPS) 출발',note:'대한항공 일반석',cat:'flight'},
   {id:'s17',date:'2026-12-15',time:'07:45',title:'✈️ KE432 인천(ICN T2) 도착',note:'한국 시간',cat:'flight'}],
+ docs:DOCS_SEED, docStatus:[],
  expenses:[], memos:[], photos:[]
 };
 
@@ -234,7 +246,7 @@ const hm=ms=>new Date(ms).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-d
   if(ch)history.replaceState(null,'',location.pathname+location.search);})();
 const api=()=>localStorage.getItem('b26_api')||API_URL;
 const code=()=>localStorage.getItem('b26_code')||'';
-const me=()=>localStorage.getItem('b26_me')||'';
+const me=()=>'';
 
 /* ===== 로컬 저장 + 주기 동기화 =====
  * base: 마지막으로 받은 서버 데이터, ops: 아직 보내지 않은 변경 목록
@@ -253,7 +265,7 @@ function rebuild(){
   ops.forEach(o=>applyOp(S,o));render();updSync();
 }
 function commit(op,msg){ops.push({...op,t:Date.now(),by:me()});LS.set('b26_ops',ops);rebuild();
-  if(msg!==false)toast((msg||'저장했습니다')+(api()?' · 2분 안에 동기화됩니다':''));}
+  if(msg!==false)toast(msg||'저장했습니다');}
 async function apiPost(body){
   const r=await fetch(api(),{method:'POST',body:JSON.stringify({code:code(),...body})});
   if(!r.ok)throw new Error('서버 응답 '+r.status);
@@ -279,19 +291,12 @@ async function sync(manual){
   finally{syncing=false;rebuild();}
 }
 function updSync(){
-  let t;
-  if(!api())t='동기화 서버 미연결 · 이 브라우저에만 저장됨';
-  else if(!code())t='여행 코드를 입력하면 동기화됩니다';
-  else if(syncing)t='동기화 중…';
-  else t=(lastSync?'마지막 동기화 '+hm(lastSync):'아직 동기화 전')+(ops.length?` · 보낼 변경 ${ops.length}건`:'')+(syncErr?' · 실패: '+syncErr:'');
-  $('#sync').textContent=t;
   const b=$('#banner');
-  if(!api()){b.style.display='block';b.innerHTML='동기화 서버가 아직 연결되지 않았습니다. 지금 수정한 내용은 <b>이 브라우저에만</b> 저장되며, 서버를 연결하면 자동으로 올라갑니다.';}
-  else if(!code()){b.style.display='block';b.innerHTML='다른 멤버와 내용을 주고받으려면 오른쪽 위 <b>🔑 여행 코드</b>에 단톡방에서 공유한 코드를 입력하세요.';}
+  if(!api()){b.style.display='block';b.innerHTML='동기화 서버가 연결되지 않아 수정 내용이 이 브라우저에만 저장됩니다.';}
+  else if(!code()){b.style.display='block';b.innerHTML='다른 멤버와 내용을 주고받으려면 단톡방에 공유된 링크로 접속하거나 <a href="#" id="codeLink">여행 코드를 입력</a>하세요.';$('#codeLink').onclick=e=>{e.preventDefault();openKey();};}
+  else if(syncErr&&ops.length){b.style.display='block';b.innerHTML=`저장한 내용 ${ops.length}건을 아직 다른 멤버에게 보내지 못했습니다. 인터넷 연결을 확인하세요. (${esc(syncErr)})`;}
   else b.style.display='none';
-  $('#keyBtn').textContent=code()?'🔓 연결됨':'🔑 여행 코드';
 }
-$('#syncBtn').onclick=()=>sync(true);
 setInterval(()=>{if(!document.hidden)sync();},SYNC_MS);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-lastSync>60000)sync();});
 
@@ -302,8 +307,6 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   localStorage.setItem('b26_tab',b.dataset.tab);
 });
 {const t=localStorage.getItem('b26_tab');const b=t&&document.querySelector(`nav button[data-tab="${t}"]`);b&&b.click();}
-$('#me').innerHTML='<option value="">이름 선택</option>'+MEMBERS.map(m=>`<option ${m===me()?'selected':''}>${m}</option>`).join('');
-$('#me').onchange=e=>localStorage.setItem('b26_me',e.target.value);
 function modal(html){$('#modalBox').innerHTML=html;$('#modal').classList.add('on');}
 function closeModal(){$('#modal').classList.remove('on');}
 $('#modal').onclick=e=>{if(e.target.id==='modal')closeModal();};
@@ -335,7 +338,6 @@ function openKey(){
     a?localStorage.setItem('b26_api',a):localStorage.removeItem('b26_api');
     closeModal();updSync();sync(true);};
 }
-$('#keyBtn').onclick=openKey;
 
 /* ===== 렌더 ===== */
 const DOW=['일','월','화','수','목','금','토'];
@@ -343,7 +345,7 @@ function fmtDate(d){const x=new Date(d+'T00:00:00');return isNaN(x)?d:`${x.getMo
 function fmtDT(dt){if(!dt)return '';const [d,t]=dt.split('T');return `${fmtDate(d)} <b>${esc(t||'')}</b>`;}
 const sortSched=(a,b)=>(a.date+(a.time||'99:99')).localeCompare(b.date+(b.time||'99:99'))||(a.order||0)-(b.order||0);
 function bind(sel,fn){document.querySelectorAll(sel).forEach(el=>el.onclick=()=>fn(el));}
-function render(){if(!S)return;renderInfo();renderSched();renderUpcoming();renderExp();renderPhotos();renderMemos();}
+function render(){if(!S)return;renderDocs();renderInfo();renderSched();renderUpcoming();renderExp();renderPhotos();renderMemos();}
 
 function renderInfo(){
   $('#flights').innerHTML=(S.flights||[]).slice().sort((a,b)=>(a.dep||'').localeCompare(b.dep||'')).map(f=>`<div class="card flight">
@@ -358,8 +360,21 @@ function renderInfo(){
     <h3 style="margin-top:8px">${esc(p.name)}</h3>${p.address?`<p style="margin:0 0 8px">${esc(p.address)}</p>`:''}
     <div class="row"><a class="btn sm" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.q||p.address||p.name)}">구글 지도</a>
     ${p.address?`<button class="btn sm ghost" data-copy="${esc(p.address)}">주소 복사</button>`:`<a class="btn sm ghost" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(p.name)}">웹 검색</a>`}</div>
-    ${p.desc?`<p class="muted" style="margin:8px 0 0;white-space:pre-wrap">${esc(p.desc)}</p>`:''}</div>`).join('')||'<div class="empty">장소가 없습니다</div>';
+    ${p.desc?`<p class="muted" style="margin:8px 0 0;white-space:pre-wrap">${esc(p.desc)}</p>`:''}
+    ${(p.photos||[]).length?`<div class="gal" style="margin-top:10px;grid-template-columns:repeat(auto-fill,minmax(90px,1fr))">${p.photos.map(f=>`<div class="ph" data-pp="${esc(p.id)}" data-pf="${esc(f)}"><img loading="lazy" referrerpolicy="no-referrer" src="${thumb({fileId:f},300)}" alt=""></div>`).join('')}</div>`:''}
+    <div class="row" style="margin-top:10px"><button class="ib" data-pa="${esc(p.id)}">📷 사진 첨부</button>${p.map!==false?`<button class="ib" data-pm="${esc(p.id)}">🗺 지도 보기</button>`:''}</div>
+    <div data-mapbox="${esc(p.id)}"></div></div>`).join('')||'<div class="empty">장소가 없습니다</div>';
   bind('[data-copy]',b=>navigator.clipboard.writeText(b.dataset.copy).then(()=>toast('복사했습니다')));
+  bind('[data-pm]',b=>{const box=document.querySelector(`[data-mapbox="${b.dataset.pm}"]`);const p=S.places.find(x=>x.id===b.dataset.pm);
+    if(box.innerHTML){box.innerHTML='';return;}
+    box.innerHTML=`<iframe style="width:100%;height:240px;border:0;border-radius:10px;margin-top:8px" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${encodeURIComponent(p.q||p.address||p.name)}&output=embed"></iframe>`;});
+  bind('[data-pa]',b=>attachPlacePhoto(b.dataset.pa));
+  bind('[data-pp]',el=>{const p=S.places.find(x=>x.id===el.dataset.pp);const f=el.dataset.pf;
+    modal(`<img referrerpolicy="no-referrer" src="${thumb({fileId:f},1600)}" style="width:100%;border-radius:10px"><div class="row sp" style="margin-top:10px"><button class="btn ghost red" id="ppDel">사진 빼기</button><span class="row"><a class="btn ghost" target="_blank" rel="noopener" href="https://drive.google.com/file/d/${encodeURIComponent(f)}/view">원본</a><button class="btn" id="ppNo">닫기</button></span></div>`);
+    $('#ppNo').onclick=closeModal;$('#ppDel').onclick=()=>{closeModal();commit({op:'upsert',coll:'places',item:{id:p.id,photos:(p.photos||[]).filter(x=>x!==f)}},'사진을 뺐습니다');};});
+  const rec=sortedPhotos().slice(0,8);
+  $('#recentGal').innerHTML=rec.length?rec.map((p,i)=>`<div class="ph" data-ri="${i}"><img loading="lazy" referrerpolicy="no-referrer" src="${thumb(p,400)}" alt=""></div>`).join(''):'<div class="empty" style="grid-column:1/-1">사진 탭에 올린 사진이 여기에 표시됩니다</div>';
+  bind('[data-ri]',d=>openLb(+d.dataset.ri));
   bind('[data-fe]',b=>flightForm(S.flights.find(x=>x.id===b.dataset.fe)));
   bind('[data-fd]',b=>{const f=S.flights.find(x=>x.id===b.dataset.fd);confirmBox(`${f.no} 항공편을 삭제할까요?`,()=>commit({op:'delete',coll:'flights',id:f.id},'삭제했습니다'));});
   bind('[data-pe]',b=>placeForm(S.places.find(x=>x.id===b.dataset.pe)));
@@ -380,6 +395,16 @@ function placeForm(p){const isNew=!p;p=p||{kind:'📍 장소',name:'',address:''
     {k:'desc',label:'설명',type:'textarea',value:p.desc,full:true}],
     v=>{if(!v.name){toast('이름을 입력하세요');return false;}commit({op:'upsert',coll:'places',item:{id:isNew?uid():p.id,...v}});});}
 $('#addFlight').onclick=()=>flightForm();
+$('#toGallery').onclick=e=>{e.preventDefault();document.querySelector('nav button[data-tab="photo"]').click();scrollTo(0,0);};
+function attachPlacePhoto(pid){
+  if(!api()||!code()){toast('사진은 여행 링크로 접속한 뒤 올릴 수 있습니다',4000);return;}
+  const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.multiple=true;
+  inp.onchange=async()=>{const files=[...inp.files];if(!files.length)return;const ids=[];
+    for(let i=0;i<files.length;i++){toast(`사진 올리는 중 ${i+1}/${files.length}`,60000);
+      try{const data=await resize(files[i]);const j=await apiPost({action:'photo',data,name:`place_${pid}_${uid()}.jpg`});ids.push(j.fileId);}catch(e){toast(e.message,4000);}}
+    if(ids.length){const p=S.places.find(x=>x.id===pid);commit({op:'upsert',coll:'places',item:{id:pid,photos:[...(p.photos||[]),...ids]}},`${ids.length}장 첨부했습니다`);sync();}
+  };inp.click();
+}
 $('#addPlace').onclick=()=>placeForm();
 $('#editFlightNote').onclick=()=>formBox('항공 안내 문구',[{k:'v',label:'문구',type:'textarea',rows:3,value:S.flightNote||'',full:true}],v=>commit({op:'set',key:'flightNote',value:v.v}));
 
@@ -408,6 +433,28 @@ function schedForm(s){const isNew=!s;s=s||{date:'2026-12-11',time:'',title:'',no
       commit({op:'upsert',coll:'schedule',item:isNew?{id:uid(),order:Date.now(),...v}:{id:s.id,...v}});});}
 $('#addSched').onclick=()=>schedForm();
 
+/* ===== 입국서류 ===== */
+function docStat(m,d){return (S.docStatus||[]).find(x=>x.id===m+'_'+d)||{done:false,note:''};}
+function renderDocs(){
+  const docs=[...(S.docs||[])].sort((a,b)=>(a.order||0)-(b.order||0));
+  $('#docCards').innerHTML=docs.map((d,i)=>`<div class="card"><div class="row sp"><span class="tag">${i+1}</span><span class="row"><button class="ib" data-de="${esc(d.id)}">수정</button><button class="ib" data-dd="${esc(d.id)}">삭제</button></span></div>
+    <h3 style="margin-top:8px">${esc(d.name)}</h3>
+    <table style="font-size:13px"><tr><th style="width:56px">비용</th><td>${esc(d.cost)}</td></tr><tr><th>시점</th><td>${esc(d.when)}</td></tr>${d.note?`<tr><th>유의</th><td style="white-space:pre-wrap">${esc(d.note)}</td></tr>`:''}</table>
+    ${d.site?`<a class="btn sm" style="margin-top:10px" target="_blank" rel="noopener" href="${esc(/^https?:\/\//.test(d.site)?d.site:'https://'+d.site)}">공식 사이트</a>`:''}</div>`).join('')||'<div class="empty">서류가 없습니다</div>';
+  $('#docTable').innerHTML=`<thead><tr><th>멤버</th>${docs.map(d=>`<th>${esc(d.name.split(' (')[0])}</th>`).join('')}</tr></thead><tbody>${MEMBERS.map(m=>`<tr><td><b>${m}</b></td>${docs.map(d=>{const st=docStat(m,d.id);
+    return `<td data-ds="${m}|${esc(d.id)}" style="cursor:pointer">${st.done?'✅':'⬜'}${st.note?`<br><span class="muted" style="font-size:12px">${esc(st.note)}</span>`:''}</td>`;}).join('')}</tr>`).join('')}</tbody>`;
+  bind('[data-ds]',td=>{const [m,did]=td.dataset.ds.split('|');const d=S.docs.find(x=>x.id===did);const st=docStat(m,did);
+    formBox(`${m} · ${d.name}`,[{k:'done',label:'상태',type:'select',value:st.done?'1':'0',options:[['1','✅ 완료'],['0','⬜ 아직']]},{k:'note',label:'메모 (예: 12/5 발급, 출력 완료)',value:st.note,full:true}],
+      v=>commit({op:'upsert',coll:'docStatus',item:{id:m+'_'+did,member:m,doc:did,done:v.done==='1',note:v.note}}));});
+  bind('[data-de]',b=>docForm(S.docs.find(x=>x.id===b.dataset.de)));
+  bind('[data-dd]',b=>{const d=S.docs.find(x=>x.id===b.dataset.dd);confirmBox(`"${d.name}"을(를) 삭제할까요?`,()=>commit({op:'delete',coll:'docs',id:d.id},'삭제했습니다'));});
+}
+function docForm(d){const isNew=!d;d=d||{name:'',site:'',cost:'',when:'',note:'',order:Date.now()};
+  formBox(isNew?'서류 추가':'서류 수정',[{k:'name',label:'이름',value:d.name,full:true},{k:'cost',label:'비용',value:d.cost},{k:'when',label:'시점',value:d.when},
+    {k:'site',label:'공식 사이트',value:d.site,full:true},{k:'note',label:'유의사항',type:'textarea',rows:3,value:d.note,full:true}],
+    v=>{if(!v.name){toast('이름을 입력하세요');return false;}commit({op:'upsert',coll:'docs',item:{id:isNew?uid():d.id,order:d.order,...v}});});}
+$('#addDoc').onclick=()=>docForm();
+
 /* ===== 비용 · 정산 ===== */
 function rate(cur){const st=S.settings||{};if(cur==='IDR')return (st.krwPer1000Idr||87)/1000;if(cur==='USD')return st.krwPerUsd||1400;return 1;}
 const won=n=>Math.round(n).toLocaleString('ko-KR')+'원';
@@ -429,7 +476,7 @@ function renderExp(){
 }
 function expForm(e){
   const isNew=!e;const n=new Date(),today=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
-  e=e||{date:today,title:'',amount:'',cur:'IDR',payer:me()||MEMBERS[0],shares:[...MEMBERS],note:''};
+  e=e||{date:today,title:'',amount:'',cur:'IDR',payer:MEMBERS[0],shares:[...MEMBERS],note:''};
   modal(`<h3>${isNew?'비용 추가':'비용 수정'}</h3><div class="formgrid">
    <label class="f" style="flex-basis:100%">항목<input id="eTitle" value="${esc(e.title)}" placeholder="예: 다이빙 3일 패키지, 저녁 식사"></label>
    <label class="f">금액<input id="eAmt" type="number" inputmode="decimal" min="0" step="any" value="${esc(e.amount)}"></label>
@@ -480,12 +527,12 @@ const thumb=(p,w)=>`https://drive.google.com/thumbnail?id=${encodeURIComponent(p
 const sortedPhotos=()=>[...S.photos].sort((a,b)=>(b.ts||0)-(a.ts||0));
 function renderPhotos(){
   const list=sortedPhotos();$('#photoCount').textContent=list.length?`${list.length}장`:'';
-  $('#gal').innerHTML=list.length?list.map((p,i)=>`<div class="ph" data-pi="${i}"><img loading="lazy" referrerpolicy="no-referrer" src="${thumb(p,400)}" alt=""><div class="cap">${esc(p.by||'')}</div></div>`).join(''):'<div class="empty" style="grid-column:1/-1">아직 올라온 사진이 없습니다</div>';
+  $('#gal').innerHTML=list.length?list.map((p,i)=>`<div class="ph" data-pi="${i}"><img loading="lazy" referrerpolicy="no-referrer" src="${thumb(p,400)}" alt="">${p.by?`<div class="cap">${esc(p.by)}</div>`:''}</div>`).join(''):'<div class="empty" style="grid-column:1/-1">아직 올라온 사진이 없습니다</div>';
   bind('[data-pi]',d=>openLb(+d.dataset.pi));
 }
 function openLb(i){const L=sortedPhotos();if(!L.length)return;lbIdx=(i+L.length)%L.length;const p=L[lbIdx];
   $('#lbImg').src=thumb(p,2000);$('#lbDl').href=`https://drive.google.com/file/d/${encodeURIComponent(p.fileId)}/view`;
-  $('#lbCap').textContent=`${lbIdx+1}/${L.length} · ${p.by||'?'} · ${new Date(p.ts).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}`;
+  $('#lbCap').textContent=`${lbIdx+1}/${L.length}${p.by?' · '+p.by:''} · ${new Date(p.ts).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}`;
   $('#lb').classList.add('on');}
 $('#lbClose').onclick=()=>$('#lb').classList.remove('on');
 $('#lbPrev').onclick=()=>openLb(lbIdx-1);$('#lbNext').onclick=()=>openLb(lbIdx+1);
@@ -523,7 +570,7 @@ $('#drop').addEventListener('drop',e=>upload(e.dataTransfer.files));
 /* ===== 메모 ===== */
 function renderMemos(){
   const list=[...S.memos].sort((a,b)=>(b.ts||0)-(a.ts||0));
-  $('#memoList').innerHTML=list.length?list.map(m=>`<div class="memo"><div class="txt">${esc(m.text)}</div><div class="meta"><span>${esc(m.by||'익명')} · ${new Date(m.ts).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}${m.edited?' (수정됨)':''}</span>
+  $('#memoList').innerHTML=list.length?list.map(m=>`<div class="memo"><div class="txt">${esc(m.text)}</div><div class="meta"><span>${m.by?esc(m.by)+' · ':''}${new Date(m.ts).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}${m.edited?' (수정됨)':''}</span>
     <span class="acts"><button class="ib" data-me="${esc(m.id)}">수정</button><button class="ib" data-md="${esc(m.id)}">삭제</button></span></div></div>`).join(''):'<div class="empty">메모가 없습니다</div>';
   bind('[data-me]',b=>{const m=S.memos.find(x=>x.id===b.dataset.me);
     formBox('메모 수정',[{k:'text',label:'내용',type:'textarea',rows:5,value:m.text,full:true}],v=>{if(!v.text)return false;commit({op:'upsert',coll:'memos',item:{id:m.id,text:v.text,edited:Date.now()}});});});
