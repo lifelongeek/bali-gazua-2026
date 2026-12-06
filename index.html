@@ -347,6 +347,8 @@ const sortSched=(a,b)=>(a.date+(a.time||'99:99')).localeCompare(b.date+(b.time||
 function bind(sel,fn){document.querySelectorAll(sel).forEach(el=>el.onclick=()=>fn(el));}
 function render(){if(!S)return;renderDocs();renderInfo();renderSched();renderUpcoming();renderExp();renderPhotos();renderMemos();}
 
+const openMaps=new Set();
+const mapFrame=p=>`<iframe style="width:100%;height:240px;border:0;border-radius:10px;margin-top:8px" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${encodeURIComponent(p.q||p.address||p.name)}&output=embed"></iframe>`;
 function renderInfo(){
   $('#flights').innerHTML=(S.flights||[]).slice().sort((a,b)=>(a.dep||'').localeCompare(b.dep||'')).map(f=>`<div class="card flight">
     <div class="row sp"><span class="tag">${esc(f.label)}</span><span class="row"><b>${esc(f.no)}</b><button class="ib" data-fe="${esc(f.id)}">수정</button><button class="ib" data-fd="${esc(f.id)}">삭제</button></span></div>
@@ -363,11 +365,10 @@ function renderInfo(){
     ${p.desc?`<p class="muted" style="margin:8px 0 0;white-space:pre-wrap">${esc(p.desc)}</p>`:''}
     ${(p.photos||[]).length?`<div class="gal" style="margin-top:10px;grid-template-columns:repeat(auto-fill,minmax(90px,1fr))">${p.photos.map(f=>`<div class="ph" data-pp="${esc(p.id)}" data-pf="${esc(f)}"><img loading="lazy" referrerpolicy="no-referrer" src="${thumb({fileId:f},300)}" alt=""></div>`).join('')}</div>`:''}
     <div class="row" style="margin-top:10px"><button class="ib" data-pa="${esc(p.id)}">📷 사진 첨부</button>${p.map!==false?`<button class="ib" data-pm="${esc(p.id)}">🗺 지도 보기</button>`:''}</div>
-    <div data-mapbox="${esc(p.id)}"></div></div>`).join('')||'<div class="empty">장소가 없습니다</div>';
+    <div data-mapbox="${esc(p.id)}">${openMaps.has(p.id)?mapFrame(p):''}</div></div>`).join('')||'<div class="empty">장소가 없습니다</div>';
   bind('[data-copy]',b=>navigator.clipboard.writeText(b.dataset.copy).then(()=>toast('복사했습니다')));
   bind('[data-pm]',b=>{const box=document.querySelector(`[data-mapbox="${b.dataset.pm}"]`);const p=S.places.find(x=>x.id===b.dataset.pm);
-    if(box.innerHTML){box.innerHTML='';return;}
-    box.innerHTML=`<iframe style="width:100%;height:240px;border:0;border-radius:10px;margin-top:8px" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${encodeURIComponent(p.q||p.address||p.name)}&output=embed"></iframe>`;});
+    if(openMaps.has(p.id)){openMaps.delete(p.id);box.innerHTML='';}else{openMaps.add(p.id);box.innerHTML=mapFrame(p);}});
   bind('[data-pa]',b=>attachPlacePhoto(b.dataset.pa));
   bind('[data-pp]',el=>{const p=S.places.find(x=>x.id===el.dataset.pp);const f=el.dataset.pf;
     modal(`<img referrerpolicy="no-referrer" src="${thumb({fileId:f},1600)}" style="width:100%;border-radius:10px"><div class="row sp" style="margin-top:10px"><button class="btn ghost red" id="ppDel">사진 빼기</button><span class="row"><a class="btn ghost" target="_blank" rel="noopener" href="https://drive.google.com/file/d/${encodeURIComponent(f)}/view">원본</a><button class="btn" id="ppNo">닫기</button></span></div>`);
