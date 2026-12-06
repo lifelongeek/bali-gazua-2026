@@ -105,8 +105,8 @@ footer.legal{text-align:center;color:#9aa0a6;font-size:11px;line-height:1.5;padd
   </div>
 </header>
 <nav><div class="in">
-  <button data-tab="docs" class="on">입국서류</button>
-  <button data-tab="info">개요</button>
+  <button data-tab="info" class="on">요약</button>
+  <button data-tab="docs">입국서류</button>
   <button data-tab="sched">일정</button>
   <button data-tab="cost">비용·정산</button>
   <button data-tab="photo">사진</button>
@@ -117,7 +117,7 @@ footer.legal{text-align:center;color:#9aa0a6;font-size:11px;line-height:1.5;padd
 <div id="banner" class="banner" style="display:none"></div>
 
 <!-- 입국서류 -->
-<section id="docs" class="on">
+<section id="docs">
   <div class="row sp"><h2>🛂 입국서류</h2><button class="btn sm ghost" id="addDoc">+ 서류</button></div>
   <div class="grid" id="docCards"></div>
   <h2 style="margin-top:8px">✅ 준비 현황</h2>
@@ -126,11 +126,14 @@ footer.legal{text-align:center;color:#9aa0a6;font-size:11px;line-height:1.5;padd
   <p class="muted">발급받은 원본(PDF·QR)은 각자 휴대폰에 저장하고, 출력본도 한 부 챙기세요.</p>
 </section>
 
-<!-- 개요 -->
-<section id="info">
+<!-- 요약 -->
+<section id="info" class="on">
   <div class="row sp"><h2>✈️ 항공 일정</h2><button class="btn sm ghost" id="addFlight">+ 항공편</button></div>
   <div class="grid" id="flights"></div>
   <div class="row" style="margin:-4px 0 18px;gap:6px"><span class="muted" id="flightNote"></span><button class="ib" id="editFlightNote">수정</button></div>
+
+  <div class="row sp"><h2>🛂 입국서류</h2><a href="#" id="toDocs" class="muted">준비 현황 보기 →</a></div>
+  <div class="card" id="docSummary" style="padding:6px 14px"></div>
 
   <div class="row sp"><h2>🏨 숙소 · 🤿 다이빙샵</h2><button class="btn sm ghost" id="addPlace">+ 장소</button></div>
   <div class="grid" id="places"></div>
@@ -442,6 +445,8 @@ function renderDocs(){
     <h3 style="margin-top:8px">${esc(d.name)}</h3>
     <table style="font-size:13px"><tr><th style="width:56px">비용</th><td>${esc(d.cost)}</td></tr><tr><th>시점</th><td>${esc(d.when)}</td></tr>${d.note?`<tr><th>유의</th><td style="white-space:pre-wrap">${esc(d.note)}</td></tr>`:''}</table>
     ${d.site?`<a class="btn sm" style="margin-top:10px" target="_blank" rel="noopener" href="${esc(/^https?:\/\//.test(d.site)?d.site:'https://'+d.site)}">공식 사이트</a>`:''}</div>`).join('')||'<div class="empty">서류가 없습니다</div>';
+  $('#docSummary').innerHTML=docs.map((d,i)=>{const n=MEMBERS.filter(m=>docStat(m,d.id).done).length;
+    return `<div class="row sp" style="padding:9px 0;${i?'border-top:1px solid var(--line)':''}"><div><b>${i+1}. ${esc(d.name)}</b><br><span class="muted">${esc(d.cost)} · ${esc(d.when)}</span></div><span class="tag" style="${n===MEMBERS.length?'':'background:#fff4e5;color:#8a5200'}">${n}/${MEMBERS.length} 완료</span></div>`;}).join('')||'<div class="empty">서류가 없습니다</div>';
   $('#docTable').innerHTML=`<thead><tr><th>멤버</th>${docs.map(d=>`<th>${esc(d.name.split(' (')[0])}</th>`).join('')}</tr></thead><tbody>${MEMBERS.map(m=>`<tr><td><b>${m}</b></td>${docs.map(d=>{const st=docStat(m,d.id);
     return `<td data-ds="${m}|${esc(d.id)}" style="cursor:pointer">${st.done?'✅':'⬜'}${st.note?`<br><span class="muted" style="font-size:12px">${esc(st.note)}</span>`:''}</td>`;}).join('')}</tr>`).join('')}</tbody>`;
   bind('[data-ds]',td=>{const [m,did]=td.dataset.ds.split('|');const d=S.docs.find(x=>x.id===did);const st=docStat(m,did);
@@ -455,6 +460,7 @@ function docForm(d){const isNew=!d;d=d||{name:'',site:'',cost:'',when:'',note:''
     {k:'site',label:'공식 사이트',value:d.site,full:true},{k:'note',label:'유의사항',type:'textarea',rows:3,value:d.note,full:true}],
     v=>{if(!v.name){toast('이름을 입력하세요');return false;}commit({op:'upsert',coll:'docs',item:{id:isNew?uid():d.id,order:d.order,...v}});});}
 $('#addDoc').onclick=()=>docForm();
+$('#toDocs').onclick=e=>{e.preventDefault();document.querySelector('nav button[data-tab="docs"]').click();scrollTo(0,0);};
 
 /* ===== 비용 · 정산 ===== */
 function rate(cur){const st=S.settings||{};if(cur==='IDR')return (st.krwPer1000Idr||87)/1000;if(cur==='USD')return st.krwPerUsd||1400;return 1;}
