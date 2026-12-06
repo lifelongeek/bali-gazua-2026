@@ -1,0 +1,26 @@
+{
+ "version": 1,
+ "settings": { "krwPer1000Idr": 87, "krwPerUsd": 1400 },
+ "schedule": [
+  { "id": "s1", "date": "2026-12-10", "time": "15:30", "title": "인천공항 제2터미널 집합", "note": "출발 2시간 전 도착 권장 · 위탁수하물 1개", "cat": "etc" },
+  { "id": "s2", "date": "2026-12-10", "time": "17:50", "title": "✈️ KE433 인천(ICN T2) 출발", "note": "대한항공 일반석", "cat": "flight" },
+  { "id": "s3", "date": "2026-12-10", "time": "23:55", "title": "✈️ KE433 덴파사(DPS) 도착", "note": "발리 현지시간(한국보다 1시간 느림)", "cat": "flight" },
+  { "id": "s4", "date": "2026-12-11", "time": "", "title": "🏨 101 Hotel Sanur 체크인", "note": "공항에서 숙소까지 택시/Grab 약 30분", "cat": "stay" },
+  { "id": "s5", "date": "2026-12-11", "time": "", "title": "🤿 스쿠버 1", "note": "King Dive Bali", "cat": "dive" },
+  { "id": "s6", "date": "2026-12-11", "time": "", "title": "🤿 스쿠버 2", "note": "King Dive Bali", "cat": "dive" },
+  { "id": "s7", "date": "2026-12-11", "time": "", "title": "🤿 스쿠버 3", "note": "King Dive Bali", "cat": "dive" },
+  { "id": "s8", "date": "2026-12-12", "time": "", "title": "🤿 스쿠버 4", "note": "King Dive Bali", "cat": "dive" },
+  { "id": "s9", "date": "2026-12-12", "time": "", "title": "🤿 스쿠버 5", "note": "King Dive Bali", "cat": "dive" },
+  { "id": "s10", "date": "2026-12-12", "time": "", "title": "🤿 스쿠버 6", "note": "King Dive Bali", "cat": "dive" },
+  { "id": "s11", "date": "2026-12-13", "time": "", "title": "🤿 스쿠버 7", "note": "King Dive Bali", "cat": "dive" },
+  { "id": "s12", "date": "2026-12-13", "time": "", "title": "🤿 스쿠버 8", "note": "King Dive Bali", "cat": "dive" },
+  { "id": "s13", "date": "2026-12-13", "time": "", "title": "🤿 스쿠버 9", "note": "마지막 다이빙 · 비행 전 18~24시간 휴식 확보", "cat": "dive" },
+  { "id": "s14", "date": "2026-12-14", "time": "", "title": "자유 일정", "note": "", "cat": "etc" },
+  { "id": "s15", "date": "2026-12-14", "time": "21:30", "title": "덴파사 공항 도착", "note": "출발 2시간 전 도착 권장", "cat": "etc" },
+  { "id": "s16", "date": "2026-12-14", "time": "23:50", "title": "✈️ KE432 덴파사(DPS) 출발", "note": "대한항공 일반석", "cat": "flight" },
+  { "id": "s17", "date": "2026-12-15", "time": "07:45", "title": "✈️ KE432 인천(ICN T2) 도착", "note": "한국 시간", "cat": "flight" }
+ ],
+ "expenses": [],
+ "memos": [],
+ "photos": []
+}
