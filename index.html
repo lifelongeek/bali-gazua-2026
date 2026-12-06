@@ -248,7 +248,8 @@ const hm=ms=>new Date(ms).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-d
   if(h.get('api')){localStorage.setItem('b26_api',h.get('api'));ch=true;}
   if(ch)history.replaceState(null,'',location.pathname+location.search);})();
 const api=()=>localStorage.getItem('b26_api')||API_URL;
-const code=()=>localStorage.getItem('b26_code')||'';
+const TRIP_CODE='bali'; // 여행 코드 (사이트에 포함)
+const code=()=>localStorage.getItem('b26_code')||TRIP_CODE;
 const me=()=>'';
 
 /* ===== 로컬 저장 + 주기 동기화 =====
