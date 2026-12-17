@@ -71,6 +71,20 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .gal .ph{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#ddd;cursor:pointer}
 .gal img{width:100%;height:100%;object-fit:cover;display:block}
 .gal .cap{position:absolute;left:0;right:0;bottom:0;padding:14px 6px 4px;font-size:11px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.6))}
+.albtools{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.vlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.vcard{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer}
+.vcard .snaps{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:#111}
+.vcard .snap{position:relative;aspect-ratio:3/4;background:#333 center/cover no-repeat;overflow:hidden}
+.vcard .snap video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .3s}
+.vcard .snap video.ok{opacity:1}
+.vcard .snap i{position:absolute;left:4px;bottom:4px;font-style:normal;font-size:11px;color:#fff;background:rgba(0,0,0,.55);border-radius:6px;padding:1px 5px}
+.vcard .vm{padding:8px 10px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.vcard .vm b{font-size:13px;word-break:break-all}
+.vcard .vm span{font-size:12px;color:var(--sub);white-space:nowrap}
+.vcard .play{font-size:22px;color:var(--sea)}
+.lb video{max-width:100%;max-height:100%;background:#000}
+.more{display:block;margin:12px auto 0}
 .drop{border:2px dashed var(--line);border-radius:var(--r);padding:20px;text-align:center;color:var(--sub);cursor:pointer;background:#fff}
 .drop.over{border-color:var(--sea);background:var(--sea2)}
 .memo{background:#fffbea;border:1px solid #f0e2a8;border-radius:10px;padding:10px 12px;margin-bottom:8px}
@@ -164,7 +178,14 @@ footer.legal{text-align:center;color:#9aa0a6;font-size:11px;line-height:1.5;padd
 
 <!-- 사진 -->
 <section id="photo">
-  <div class="row sp"><h2>📷 사진</h2><span class="muted" id="photoCount"></span></div>
+  <div class="row sp"><h2>📷 사진·영상</h2><a class="btn sm ghost" id="albOpen" target="_blank" rel="noopener" href="https://photos.app.goo.gl/idVHGrAPwAmFHwqg8">Google 포토에서 열기</a></div>
+  <div class="card">
+    <div class="row sp"><h3 style="margin:0">Google 포토 · 2026 발리</h3><span class="muted" id="albCount"></span></div>
+    <div class="albtools" id="albKind"></div>
+    <div class="albtools" id="albWho" style="margin-top:0"></div>
+    <div id="albOut"></div>
+  </div>
+  <div class="row sp" style="margin-top:18px"><h3 style="margin:0">사이트에 올린 사진</h3><span class="muted" id="photoCount"></span></div>
   <div class="drop" id="drop">여기를 눌러 사진을 고르거나 끌어다 놓으세요<br><small>여러 장 선택 가능 · 긴 변 2000px JPEG로 줄여서 Google Drive에 올립니다 (동영상 미지원)</small>
     <input type="file" id="fileIn" accept="image/*" multiple hidden></div>
   <div id="upProg" class="muted" style="margin:8px 0"></div>
@@ -187,7 +208,7 @@ footer.legal{text-align:center;color:#9aa0a6;font-size:11px;line-height:1.5;padd
 <div class="modal" id="modal"><div class="box" id="modalBox"></div></div>
 <div class="lb" id="lb">
   <div class="bar"><span id="lbCap"></span><span class="row"><a id="lbDl" class="btn sm ghost" style="color:#fff;border-color:#fff" target="_blank" rel="noopener">원본</a><button class="btn sm ghost red" id="lbDel" style="color:#ffb4ae;border-color:#ffb4ae">삭제</button><button class="btn sm" id="lbClose">닫기</button></span></div>
-  <div class="img"><button class="nav prev" id="lbPrev">‹</button><img id="lbImg" alt="" referrerpolicy="no-referrer"><button class="nav next" id="lbNext">›</button></div>
+  <div class="img"><button class="nav prev" id="lbPrev">‹</button><img id="lbImg" alt="" referrerpolicy="no-referrer"><video id="lbVid" controls playsinline style="display:none"></video><button class="nav next" id="lbNext">›</button></div>
 </div>
 <div id="toast"></div>
 
@@ -309,6 +330,7 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
   document.querySelectorAll('main section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.tab));
   localStorage.setItem('b26_tab',b.dataset.tab);
+  if(b.dataset.tab==='photo'&&window.onPhotoTab)onPhotoTab();
 });
 {const t=localStorage.getItem('b26_tab');const b=t&&document.querySelector(`nav button[data-tab="${t}"]`);b&&b.click();}
 function modal(html){$('#modalBox').innerHTML=html;$('#modal').classList.add('on');}
@@ -536,19 +558,80 @@ const sortedPhotos=()=>[...S.photos].sort((a,b)=>(b.ts||0)-(a.ts||0));
 function renderPhotos(){
   const list=sortedPhotos();$('#photoCount').textContent=list.length?`${list.length}장`:'';
   $('#gal').innerHTML=list.length?list.map((p,i)=>`<div class="ph" data-pi="${i}"><img loading="lazy" referrerpolicy="no-referrer" src="${thumb(p,400)}" alt="">${p.by?`<div class="cap">${esc(p.by)}</div>`:''}</div>`).join(''):'<div class="empty" style="grid-column:1/-1">아직 올라온 사진이 없습니다</div>';
-  bind('[data-pi]',d=>openLb(+d.dataset.pi));
+  bind('[data-pi]',d=>openLb(+d.dataset.pi,'site'));
 }
-function openLb(i){const L=sortedPhotos();if(!L.length)return;lbIdx=(i+L.length)%L.length;const p=L[lbIdx];
-  $('#lbImg').src=thumb(p,2000);$('#lbDl').href=`https://drive.google.com/file/d/${encodeURIComponent(p.fileId)}/view`;
-  $('#lbCap').textContent=`${lbIdx+1}/${L.length}${p.by?' · '+p.by:''} · ${new Date(p.ts).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}`;
+let lbMode='site';
+function lbItems(){
+  if(lbMode==='album')return albList().map(x=>({src:x[1]+'=w2000-h2000',href:x[1]+(x[6]?'=dv':'=d'),by:ALB.people[x[5]]||'',ts:x[4],vid:x[6]?x[1]:'',fn:x[7]||''}));
+  return sortedPhotos().map(p=>({src:thumb(p,2000),href:`https://drive.google.com/file/d/${encodeURIComponent(p.fileId)}/view`,by:p.by,ts:p.ts,id:p.id}));
+}
+function openLb(i,mode){if(mode)lbMode=mode;const L=lbItems();if(!L.length)return;lbIdx=(i+L.length)%L.length;const p=L[lbIdx];
+  const v=$('#lbVid'),im=$('#lbImg');v.pause();
+  if(p.vid){im.style.display='none';v.style.display='';v.onerror=()=>{if(!v.src.endsWith('=dv')){v.src=p.vid+'=dv';v.play().catch(()=>{});}};v.src=p.vid+'=m22';v.play().catch(()=>{});}
+  else{v.removeAttribute('src');v.load();v.style.display='none';im.style.display='';im.src=p.src;}
+  $('#lbDl').href=p.href;$('#lbDl').textContent=p.vid?'원본 받기':'원본';$('#lbDel').style.display=p.id?'':'none';
+  $('#lbCap').textContent=`${lbIdx+1}/${L.length}${p.fn?' · '+p.fn:''}${p.by?' · '+p.by:''} · ${new Date(p.ts).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}`;
   $('#lb').classList.add('on');}
-$('#lbClose').onclick=()=>$('#lb').classList.remove('on');
+$('#lbClose').onclick=()=>{$('#lb').classList.remove('on');const v=$('#lbVid');v.pause();v.removeAttribute('src');v.load();};
 $('#lbPrev').onclick=()=>openLb(lbIdx-1);$('#lbNext').onclick=()=>openLb(lbIdx+1);
 document.addEventListener('keydown',e=>{if(!$('#lb').classList.contains('on'))return;if(e.key==='Escape')$('#lbClose').click();if(e.key==='ArrowLeft')openLb(lbIdx-1);if(e.key==='ArrowRight')openLb(lbIdx+1);});
 {let x0=null;$('#lb').addEventListener('touchstart',e=>{x0=e.touches[0].clientX;},{passive:true});
  $('#lb').addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;if(Math.abs(dx)>50)openLb(lbIdx+(dx<0?1:-1));x0=null;});}
-$('#lbDel').onclick=()=>{const p=sortedPhotos()[lbIdx];$('#lb').classList.remove('on');
+$('#lbDel').onclick=()=>{if(lbMode!=='site')return;const p=sortedPhotos()[lbIdx];$('#lbClose').click();
   confirmBox('이 사진을 삭제할까요?',()=>{commit({op:'delete',coll:'photos',id:p.id},'삭제했습니다');sync();});};
+/* ===== Google 포토 공유 앨범 (파일은 Google 포토에 그대로 두고 주소만 사용) ===== */
+let ALB=LS.get('b26_album',null),albKind='video',albWho=-1,albShow=0,albLoading=false,albErr='';
+const ALB_PAGE={video:12,photo:60};
+function albList(){if(!ALB||!ALB.items)return[];
+  return ALB.items.filter(x=>(albKind==='video'?x[6]>0:!x[6])&&(albWho<0||x[5]===albWho)).sort((a,b)=>b[4]-a[4]);}
+const fmtDur=ms=>{const s=Math.round(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
+const fmtDt=ms=>new Date(ms).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+async function loadAlbum(force){
+  if(albLoading||!api()||!code())return;albLoading=true;renderAlbum();
+  try{const r=await fetch(api()+'?code='+encodeURIComponent(code())+'&album=1'+(force?'&force=1':''));
+    if(!r.ok)throw new Error('서버 응답 '+r.status);
+    const j=await r.json();if(!j.ok)throw new Error(j.error||'서버 오류');
+    const a=j.album||{};albErr=a.error||'';
+    if(a.items){ALB=a;try{LS.set('b26_album',ALB);}catch(e){}}}
+  catch(e){albErr=e.message;}
+  finally{albLoading=false;renderAlbum();}
+}
+window.onPhotoTab=()=>{if(!ALB||Date.now()-(ALB.ts||0)>30*60*1000)loadAlbum();};
+const vio=('IntersectionObserver' in window)?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){vio.unobserve(e.target);loadSnap(e.target);}}),{rootMargin:'300px'}):null;
+function loadSnap(v){const t=+v.dataset.t;
+  v.addEventListener('loadedmetadata',()=>{if(Math.abs(v.currentTime-t)>0.5)try{v.currentTime=t;}catch(_){}},{once:true});
+  v.addEventListener('seeked',()=>v.classList.add('ok'),{once:true});
+  v.addEventListener('loadeddata',()=>{if(Math.abs(v.currentTime-t)<0.6)v.classList.add('ok');},{once:true});
+  v.src=v.dataset.v+'=m22#t='+t;}
+function renderAlbum(){
+  const box=$('#albOut');if(!box)return;
+  const all=(ALB&&ALB.items)||[],nv=all.filter(x=>x[6]>0).length,np=all.length-nv;
+  $('#albCount').textContent=albLoading?'불러오는 중…':(all.length?`영상 ${nv} · 사진 ${np}`:'');
+  $('#albKind').innerHTML=[['video',`🎬 영상 ${nv}`],['photo',`🖼 사진 ${np}`]].map(([k,l])=>`<span class="chip ${albKind===k?'on':''}" data-ak="${k}">${l}</span>`).join('')
+    +`<span class="chip" id="albReload" title="Google 포토에서 목록을 다시 읽습니다">↻ 새로고침</span>`;
+  const ppl=(ALB&&ALB.people)||[];
+  $('#albWho').innerHTML=ppl.length>1?[[-1,'전체'],...ppl.map((n,i)=>[i,n||'알 수 없음'])].map(([i,n])=>`<span class="chip ${albWho===i?'on':''}" data-aw="${i}">${esc(n)}</span>`).join(''):'';
+  bind('[data-ak]',c=>{albKind=c.dataset.ak;albShow=0;renderAlbum();});
+  bind('[data-aw]',c=>{albWho=+c.dataset.aw;albShow=0;renderAlbum();});
+  $('#albReload').onclick=()=>loadAlbum(true);
+  if(!all.length){box.innerHTML=`<div class="empty">${albLoading?'Google 포토 앨범을 불러오는 중입니다 (처음에는 30초 정도 걸릴 수 있습니다)':albErr?'앨범을 불러오지 못했습니다: '+esc(albErr):'아직 불러온 항목이 없습니다'}</div>`;return;}
+  const L=albList(),n=albShow||ALB_PAGE[albKind],part=L.slice(0,n);
+  let h=albErr?`<div class="muted" style="margin-bottom:8px">최신 목록을 불러오지 못해 저장된 목록을 보여 줍니다 (${esc(albErr)})</div>`:'';
+  if(albKind==='video'){
+    h+=`<div class="vlist">${part.map((x,i)=>{const d=x[6]/1000;return `<div class="vcard" data-ai="${i}">
+      <div class="snaps">${[.2,.5,.8].map(f=>{const t=Math.max(0.1,d*f).toFixed(1);return `<div class="snap" style="background-image:url('${esc(x[1])}=w300-h400-c')"><video muted playsinline preload="metadata" data-v="${esc(x[1])}" data-t="${t}"></video><i>${fmtDur(t*1000)}</i></div>`;}).join('')}</div>
+      <div class="vm"><div><b>${esc(x[7]||'(파일 이름 없음)')}</b><br><span>${esc(ppl[x[5]]||'')} · ${fmtDur(x[6])} · ${fmtDt(x[4])}</span></div><span class="play">▶</span></div></div>`;}).join('')}</div>`;
+  }else{
+    h+=`<div class="gal">${part.map((x,i)=>`<div class="ph" data-ai="${i}"><img loading="lazy" referrerpolicy="no-referrer" src="${esc(x[1])}=w400-h400-c" alt=""><div class="cap">${esc(ppl[x[5]]||'')}</div></div>`).join('')}</div>`;
+  }
+  if(L.length>n)h+=`<button class="btn ghost more" id="albMore">더 보기 (${n}/${L.length})</button>`;
+  box.innerHTML=h;
+  bind('#albOut [data-ai]',d=>openLb(+d.dataset.ai,'album'));
+  if($('#albMore'))$('#albMore').onclick=()=>{albShow=n+ALB_PAGE[albKind];renderAlbum();};
+  box.querySelectorAll('video[data-v]').forEach(v=>vio?vio.observe(v):loadSnap(v));
+}
+renderAlbum();
+if(localStorage.getItem('b26_tab')==='photo')onPhotoTab();
 async function resize(file,max=2000,q=0.85){
   const url=URL.createObjectURL(file);
   try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('이미지를 읽을 수 없습니다: '+file.name));i.src=url;});
