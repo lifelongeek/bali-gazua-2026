@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>사누르 다이빙 4인방 · 발리 2026</title>
+<meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤿</text></svg>">
 <style>
 :root{--bg:#f6f4ef;--card:#fff;--ink:#1d2329;--sub:#66707a;--line:#e3e0d8;--sea:#0b7a8a;--sea2:#e3f3f5;--sun:#e8873a;--red:#c2413b;--ok:#2e8b57;--r:14px}
@@ -602,7 +603,7 @@ function loadSnap(v){const t=+v.dataset.t;
   v.addEventListener('loadedmetadata',()=>{if(Math.abs(v.currentTime-t)>0.5)try{v.currentTime=t;}catch(_){}},{once:true});
   v.addEventListener('seeked',()=>v.classList.add('ok'),{once:true});
   v.addEventListener('loadeddata',()=>{if(Math.abs(v.currentTime-t)<0.6)v.classList.add('ok');},{once:true});
-  v.src=v.dataset.v+'=m22#t='+t;}
+  v.src=v.dataset.v+'=m18#t='+t;}
 function renderAlbum(){
   const box=$('#albOut');if(!box)return;
   const all=(ALB&&ALB.items)||[],nv=all.filter(x=>x[6]>0).length,np=all.length-nv;
@@ -619,7 +620,7 @@ function renderAlbum(){
   let h=albErr?`<div class="muted" style="margin-bottom:8px">최신 목록을 불러오지 못해 저장된 목록을 보여 줍니다 (${esc(albErr)})</div>`:'';
   if(albKind==='video'){
     h+=`<div class="vlist">${part.map((x,i)=>{const d=x[6]/1000;return `<div class="vcard" data-ai="${i}">
-      <div class="snaps">${[.2,.5,.8].map(f=>{const t=Math.max(0.1,d*f).toFixed(1);return `<div class="snap" style="background-image:url('${esc(x[1])}=w300-h400-c')"><video muted playsinline preload="metadata" data-v="${esc(x[1])}" data-t="${t}"></video><i>${fmtDur(t*1000)}</i></div>`;}).join('')}</div>
+      <div class="snaps">${[.2,.5,.8].map(f=>{const t=Math.max(0.1,d*f).toFixed(1);return `<div class="snap" style="background-image:url('${esc(x[1])}=w300-h400-c-no')"><video muted playsinline preload="metadata" data-v="${esc(x[1])}" data-t="${t}"></video><i>${fmtDur(t*1000)}</i></div>`;}).join('')}</div>
       <div class="vm"><div><b>${esc(x[7]||'(파일 이름 없음)')}</b><br><span>${esc(ppl[x[5]]||'')} · ${fmtDur(x[6])} · ${fmtDt(x[4])}</span></div><span class="play">▶</span></div></div>`;}).join('')}</div>`;
   }else{
     h+=`<div class="gal">${part.map((x,i)=>`<div class="ph" data-ai="${i}"><img loading="lazy" referrerpolicy="no-referrer" src="${esc(x[1])}=w400-h400-c" alt=""><div class="cap">${esc(ppl[x[5]]||'')}</div></div>`).join('')}</div>`;
