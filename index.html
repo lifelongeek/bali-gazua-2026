@@ -86,6 +86,9 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .vcard .play{font-size:22px;color:var(--sea)}
 .lb video{max-width:100%;max-height:100%;background:#000}
 .more{display:block;margin:12px auto 0}
+.gal .vb{position:absolute;top:6px;left:6px;font-size:11px;color:#fff;background:rgba(0,0,0,.6);border-radius:6px;padding:1px 6px}
+.gal .ct{position:absolute;right:4px;bottom:4px;font-size:12px}
+.selbar select{padding:4px 6px;font-size:13px}
 .vcard,.gal .ph{position:relative}
 .sel-on .vcard,.sel-on .gal .ph{outline:3px solid transparent}
 .vcard.picked,.gal .ph.picked{outline:3px solid var(--sea);outline-offset:-3px}
@@ -194,6 +197,7 @@ footer.legal{text-align:center;color:#9aa0a6;font-size:11px;line-height:1.5;padd
     <div class="row sp"><h3 style="margin:0">Google 포토 · 2026 발리</h3><span class="muted" id="albCount"></span></div>
     <div class="albtools" id="albKind"></div>
     <div class="albtools" id="albWho" style="margin-top:0"></div>
+    <div class="albtools" id="albCat" style="margin-top:0"></div>
     <div id="albOut"></div>
   </div>
   <div class="row sp" style="margin-top:18px"><h3 style="margin:0">사이트에 올린 사진</h3><span class="muted" id="photoCount"></span></div>
@@ -262,7 +266,7 @@ const SEED = {
   {id:'s16',date:'2026-12-14',time:'23:50',title:'✈️ KE432 덴파사(DPS) 출발',note:'대한항공 일반석',cat:'flight'},
   {id:'s17',date:'2026-12-15',time:'07:45',title:'✈️ KE432 인천(ICN T2) 도착',note:'한국 시간',cat:'flight'}],
  docs:DOCS_SEED, docStatus:[],
- expenses:[], memos:[], photos:[]
+ expenses:[], memos:[], photos:[], albumMeta:[]
 };
 
 /* ===== 공통 ===== */
@@ -300,6 +304,7 @@ function rebuild(){
   for(const k of Object.keys(SEED))if(S[k]===undefined)S[k]=JSON.parse(JSON.stringify(SEED[k]));
   ops.forEach(o=>applyOp(S,o));render();updSync();
 }
+function commitMany(list){const t=Date.now();list.forEach(op=>ops.push({...op,t,by:me()}));LS.set('b26_ops',ops);rebuild();}
 function commit(op,msg){ops.push({...op,t:Date.now(),by:me()});LS.set('b26_ops',ops);rebuild();
   if(msg!==false)toast(msg||'저장했습니다');}
 async function apiPost(body){
@@ -382,7 +387,7 @@ function fmtDate(d){const x=new Date(d+'T00:00:00');return isNaN(x)?d:`${x.getMo
 function fmtDT(dt){if(!dt)return '';const [d,t]=dt.split('T');return `${fmtDate(d)} <b>${esc(t||'')}</b>`;}
 const sortSched=(a,b)=>(a.date+(a.time||'99:99')).localeCompare(b.date+(b.time||'99:99'))||(a.order||0)-(b.order||0);
 function bind(sel,fn){document.querySelectorAll(sel).forEach(el=>el.onclick=()=>fn(el));}
-function render(){if(!S)return;renderDocs();renderInfo();renderSched();renderUpcoming();renderExp();renderPhotos();renderMemos();}
+function render(){if(!S)return;renderDocs();renderInfo();renderSched();renderUpcoming();renderExp();renderPhotos();renderMemos();try{renderAlbum();}catch(e){}}
 
 const openMaps=new Set();
 const mapFrame=p=>`<iframe style="width:100%;height:240px;border:0;border-radius:10px;margin-top:8px" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${encodeURIComponent(p.q||p.address||p.name)}&output=embed"></iframe>`;
@@ -592,15 +597,23 @@ document.addEventListener('keydown',e=>{if(!$('#lb').classList.contains('on'))re
 $('#lbDel').onclick=()=>{if(lbMode!=='site')return;const p=sortedPhotos()[lbIdx];$('#lbClose').click();
   confirmBox('이 사진을 삭제할까요?',()=>{commit({op:'delete',coll:'photos',id:p.id},'삭제했습니다');sync();});};
 /* ===== Google 포토 공유 앨범 (파일은 Google 포토에 그대로 두고 주소만 사용) ===== */
-let ALB=LS.get('b26_album',null),albKind='video',albWho=-1,albShow=0,albLoading=false,albErr='';
+let ALB=LS.get('b26_album',null),albKind='all',albCat='all',BASE_CATS={},albWho=-1,albShow=0,albLoading=false,albErr='';
 let selMode=false;const picked=new Set();
 const SELP=(new URLSearchParams(location.hash.slice(1)).get('sel')||'').split('.').filter(Boolean); // 공유된 선택 링크
 const SEL_LEN=14;
 const selItems=()=>(ALB&&ALB.items||[]).filter(x=>SELP.some(p=>x[0].startsWith(p))).sort((a,b)=>a[4]-b[4]);
 const dlUrl=x=>x[1]+(x[6]?'=dv':'=d');
-const ALB_PAGE={video:12,photo:60};
-function albList(){if(!ALB||!ALB.items)return[];
-  return ALB.items.filter(x=>(albKind==='video'?x[6]>0:!x[6])&&(albWho<0||x[5]===albWho)).sort((a,b)=>b[4]-a[4]);}
+const ALB_PAGE={video:12,photo:60,all:60};
+const ACATS=[['dive','🤿 스쿠버다이빙'],['raft','🚣 래프팅'],['atv','🏍 ATV'],['scenery','🌄 풍경'],['food','🍽 음식'],['etc','그외']];
+const ATAGS=['김건민']; // 사람 표시 (얼굴 인식 없이 직접 표시)
+fetch('album-cats.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).then(j=>{BASE_CATS=j||{};renderAlbum();}).catch(()=>{});
+const k14=x=>x[0].slice(0,14);
+function metaMap(){const m={};((S&&S.albumMeta)||[]).forEach(o=>m[o.id]=o);return m;}
+const catOf=(x,M)=>{const o=M[k14(x)];return (o&&o.cat)||BASE_CATS[k14(x)]||'etc';};
+const tagsOf=(x,M)=>{const o=M[k14(x)];return (o&&o.tags)||[];};
+const inCat=(x,M,c)=>c==='all'||(c.startsWith('p:')?tagsOf(x,M).includes(c.slice(2)):catOf(x,M)===c);
+const baseList=()=>(ALB&&ALB.items||[]).filter(x=>(albKind==='all'||(albKind==='video'?x[6]>0:!x[6]))&&(albWho<0||x[5]===albWho));
+function albList(){const M=metaMap();return baseList().filter(x=>inCat(x,M,albCat)).sort((a,b)=>b[4]-a[4]);}
 const fmtDur=ms=>{const s=Math.round(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
 const fmtDt=ms=>new Date(ms).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
 async function loadAlbum(force){
@@ -624,11 +637,14 @@ function renderAlbum(){
   const box=$('#albOut');if(!box)return;
   const all=(ALB&&ALB.items)||[],nv=all.filter(x=>x[6]>0).length,np=all.length-nv;
   $('#albCount').textContent=albLoading?'불러오는 중…':(all.length?`영상 ${nv} · 사진 ${np}`:'');
-  $('#albKind').innerHTML=[['video',`🎬 영상 ${nv}`],['photo',`🖼 사진 ${np}`]].map(([k,l])=>`<span class="chip ${albKind===k?'on':''}" data-ak="${k}">${l}</span>`).join('')
+  $('#albKind').innerHTML=[['all',`전체 ${all.length}`],['video',`🎬 영상 ${nv}`],['photo',`🖼 사진 ${np}`]].map(([k,l])=>`<span class="chip ${albKind===k?'on':''}" data-ak="${k}">${l}</span>`).join('')
     +`<span class="chip" id="albReload" title="Google 포토에서 목록을 다시 읽습니다">↻ 새로고침</span>`
     +(SELP.length?'':`<span class="chip ${selMode?'on':''}" id="albSel" title="골라서 다운로드 링크를 만듭니다">☑ 선택${picked.size?' '+picked.size:''}</span>`);
   const ppl=(ALB&&ALB.people)||[];
   $('#albWho').innerHTML=ppl.length>1?[[-1,'전체'],...ppl.map((n,i)=>[i,n||'알 수 없음'])].map(([i,n])=>`<span class="chip ${albWho===i?'on':''}" data-aw="${i}">${esc(n)}</span>`).join(''):'';
+  {const M=metaMap(),B=baseList(),cnt=c=>B.filter(x=>inCat(x,M,c)).length;
+   $('#albCat').innerHTML=all.length&&!SELP.length?[['all','모든 분류'],...ATAGS.map(t=>['p:'+t,'👤 '+t]),...ACATS].map(([k,l])=>`<span class="chip ${albCat===k?'on':''}" data-ac="${esc(k)}">${esc(l)} ${k==='all'?'':cnt(k)}</span>`).join(''):'';}
+  bind('[data-ac]',c=>{albCat=c.dataset.ac;albShow=0;renderAlbum();});
   bind('[data-ak]',c=>{albKind=c.dataset.ak;albShow=0;renderAlbum();});
   bind('[data-aw]',c=>{albWho=+c.dataset.aw;albShow=0;renderAlbum();});
   $('#albReload').onclick=()=>loadAlbum(true);
@@ -642,15 +658,24 @@ function renderAlbum(){
       <div class="snaps">${[.2,.5,.8].map(f=>{const t=Math.max(0.1,d*f).toFixed(1);return `<div class="snap" style="background-image:url('${esc(x[1])}=w300-h400-c-no')"><video muted playsinline preload="metadata" data-v="${esc(x[1])}" data-t="${t}"></video><i>${fmtDur(t*1000)}</i></div>`;}).join('')}</div>
       <div class="vm"><div><b>${esc(x[7]||'(파일 이름 없음)')}</b><br><span>${esc(ppl[x[5]]||'')} · ${fmtDur(x[6])} · ${fmtDt(x[4])}</span></div><span class="play">▶</span></div></div>`;}).join('')}</div>`;
   }else{
-    h+=`<div class="gal">${part.map((x,i)=>`<div class="ph${picked.has(x[0])?' picked':''}" data-ai="${i}" data-k="${esc(x[0])}"><span class="ck">✓</span><img loading="lazy" referrerpolicy="no-referrer" src="${esc(x[1])}=w400-h400-c" alt=""><div class="cap">${esc(ppl[x[5]]||'')}</div></div>`).join('')}</div>`;
+    const M=metaMap(),ic=Object.fromEntries(ACATS.map(([k,l])=>[k,l.split(' ')[0]]));ic.etc='';
+    h+=`<div class="gal">${part.map((x,i)=>`<div class="ph${picked.has(x[0])?' picked':''}" data-ai="${i}" data-k="${esc(x[0])}"><span class="ck">✓</span><img loading="lazy" referrerpolicy="no-referrer" src="${esc(x[1])}=w400-h400-c${x[6]?'-no':''}" alt="">${x[6]?`<i class="vb">▶ ${fmtDur(x[6])}</i>`:''}<div class="cap">${esc(ppl[x[5]]||'')}${tagsOf(x,M).length?' · 👤'+esc(tagsOf(x,M).join(',')):''}</div><span class="ct">${ic[catOf(x,M)]||''}</span></div>`).join('')}</div>`;
   }
   if(L.length>n)h+=`<button class="btn ghost more" id="albMore">더 보기 (${n}/${L.length})</button>`;
-  if(selMode)h+=`<div class="selbar"><span>${picked.size}개 선택 · 카드를 눌러 고르세요</span><span class="row"><button class="btn sm ghost" id="selPage">이 목록 모두 선택</button><button class="btn sm ghost" id="selClear">선택 해제</button><button class="btn sm" id="selLink">🔗 다운로드 링크 만들기</button></span></div>`;
+  if(selMode)h+=`<div class="selbar"><span>${picked.size}개 선택 · 카드를 눌러 고르세요</span><span class="row"><button class="btn sm ghost" id="selPage">이 목록 모두 선택</button><button class="btn sm ghost" id="selClear">선택 해제</button><select id="selCat"><option value="">분류 바꾸기…</option>${ACATS.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select>${ATAGS.map(t=>`<button class="btn sm ghost" data-tag="${esc(t)}">👤 ${esc(t)} 표시/해제</button>`).join('')}<button class="btn sm" id="selLink">🔗 다운로드 링크 만들기</button></span></div>`;
   box.classList.toggle('sel-on',selMode);box.innerHTML=h;
   bind('#albOut [data-ai]',d=>{if(selMode){const k=d.dataset.k;picked.has(k)?picked.delete(k):picked.add(k);d.classList.toggle('picked');updSelBar();}else openLb(+d.dataset.ai,'album');});
   if(selMode){$('#selClear').onclick=()=>{picked.clear();renderAlbum();};
     $('#selPage').onclick=()=>{part.forEach(x=>picked.add(x[0]));renderAlbum();};
-    $('#selLink').onclick=makeSelLink;}
+    $('#selLink').onclick=makeSelLink;
+    $('#selCat').onchange=e=>{const c=e.target.value;if(!c||!picked.size)return;
+      commitMany([...picked].map(k=>({op:'upsert',coll:'albumMeta',item:{id:k.slice(0,14),cat:c}})));
+      toast(`${picked.size}개를 '${ACATS.find(a=>a[0]===c)[1]}'(으)로 바꿨습니다`);picked.clear();sync();};
+    bind('[data-tag]',b=>{const t=b.dataset.tag;if(!picked.size){toast('먼저 항목을 고르세요');return;}
+      const M=metaMap(),its=(ALB.items||[]).filter(x=>picked.has(x[0]));
+      const allHave=its.every(x=>tagsOf(x,M).includes(t));
+      commitMany(its.map(x=>{const cur=tagsOf(x,M).filter(v=>v!==t);return {op:'upsert',coll:'albumMeta',item:{id:k14(x),tags:allHave?cur:[...cur,t]}};}));
+      toast(allHave?`${its.length}개에서 '${t}' 표시를 뺐습니다`:`${its.length}개에 '${t}' 표시를 했습니다`);picked.clear();sync();});}
   if($('#albMore'))$('#albMore').onclick=()=>{albShow=n+ALB_PAGE[albKind];renderAlbum();};
   box.querySelectorAll('video[data-v]').forEach(v=>vio?vio.observe(v):loadSnap(v));
 }
